@@ -17,6 +17,9 @@ from urllib.parse import urlparse, parse_qs
 ROOT = Path(__file__).resolve().parent.parent
 TS_ONLY = re.compile(r'^(?:\d{1,2}:)?\d{1,2}:\d{2}$')
 TS_PRE = re.compile(r'^((?:\d{1,2}:)?\d{1,2}:\d{2})\s+(.+)$')
+UNIT = r'(?:hours?|heures?|minutes?|seconds?|secondes?)'
+TS_GLUE = re.compile(r'^((?:\d{1,2}:)?\d{1,2}:\d{2})(\d+\s*' + UNIT + r'(?:,?\s*(?:and|et)?\s*\d+\s*' + UNIT + r')*)\s*(.*)$', re.I)
+JUNK = re.compile(r'^(sync to video time|synchroniser avec la vidéo.*|show transcript|afficher la transcription)$', re.I)
 TS_SPOKEN = re.compile(r'^\d+\s*(secondes?|seconds?|minutes?|heures?|hours?)(\s*(,|et|and)\s*\d+\s*\w+)*$', re.I)
 
 
@@ -52,18 +55,19 @@ def parse(raw):
             out.append({'s': round(s, 2), 'e': round(e, 2), 't': t})
         return out
     lines = [l.strip() for l in raw.split('\n') if l.strip()]
-    n = sum(1 for l in lines if TS_ONLY.match(l) or TS_PRE.match(l))
+    n = sum(1 for l in lines if TS_ONLY.match(l) or TS_PRE.match(l) or TS_GLUE.match(l))
     if n < 2:
         return [{'s': None, 'e': None, 't': clean(l)} for l in lines if clean(l)]
     pend = None
     for l in lines:
-        if TS_SPOKEN.match(l):
+        if TS_SPOKEN.match(l) or JUNK.match(l):
             continue
         if TS_ONLY.match(l):
             pend = to_sec(l)
             continue
-        m = TS_PRE.match(l)
-        s, t = (to_sec(m.group(1)), m.group(2)) if m else (pend, l)
+        g = TS_GLUE.match(l)
+        m = None if g else TS_PRE.match(l)
+        s, t = (to_sec(g.group(1)), g.group(3)) if g else (to_sec(m.group(1)), m.group(2)) if m else (pend, l)
         pend = None
         t = clean(t)
         if not t:

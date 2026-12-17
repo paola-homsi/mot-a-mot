@@ -24,14 +24,18 @@ const saveVocab = () => { LS.set('mam.vocab', VOCAB); counts(); };
 /* ---------- subtitles parsing ---------- */
 function toSec(s) { const m = s.trim().replace(',', '.').split(':').map(Number); return m.length === 3 ? m[0] * 3600 + m[1] * 60 + m[2] : m[0] * 60 + m[1]; }
 function cleanTxt(s) { return s.replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '').replace(/\[[^\]]{1,40}\]/g, '').replace(/\s+/g, ' ').trim(); }
+const UNIT = '(?:hours?|heures?|minutes?|seconds?|secondes?)';
+// YouTube's newer copy format glues time + spoken time + text: "1:041 minute, 4 secondsje m'appelle"
+const TS_GLUE = new RegExp('^((?:\\d{1,2}:)?\\d{1,2}:\\d{2})(\\d+\\s*' + UNIT + '(?:,?\\s*(?:and|et)?\\s*\\d+\\s*' + UNIT + ')*)\\s*(.*)$', 'i');
+const JUNK = /^(sync to video time|synchroniser avec la vidéo.*|show transcript|afficher la transcription)$/i;
 const TS_ONLY = /^(?:\d{1,2}:)?\d{1,2}:\d{2}$/, TS_PRE = /^((?:\d{1,2}:)?\d{1,2}:\d{2})\s+(.+)$/, TS_SPOKEN = /^\d+\s*(secondes?|seconds?|minutes?|heures?|hours?)(\s*(,|et|and)\s*\d+\s*\p{L}+)*$/iu;
 function parseYT(raw) {
   const out = []; let pend = null;
   for (let l of raw.split('\n')) {
-    l = l.trim(); if (!l || TS_SPOKEN.test(l)) continue;
+    l = l.trim(); if (!l || TS_SPOKEN.test(l) || JUNK.test(l)) continue;
     if (TS_ONLY.test(l)) { pend = toSec(l); continue; }
-    const m = l.match(TS_PRE); let s = null, t = l;
-    if (m) { s = toSec(m[1]); t = m[2]; } else if (pend != null) s = pend;
+    const gl = l.match(TS_GLUE), m = gl ? null : l.match(TS_PRE); let s = null, t = l;
+    if (gl) { s = toSec(gl[1]); t = gl[3]; } else if (m) { s = toSec(m[1]); t = m[2]; } else if (pend != null) s = pend;
     pend = null; t = cleanTxt(t); if (!t) continue;
     if (s == null && out.length) { out[out.length - 1].t += ' ' + t; continue; }
     out.push({ s, e: null, t });
@@ -43,7 +47,7 @@ function parseSubs(raw) {
   raw = raw.replace(/\r/g, '').replace(/^\uFEFF/, '');
   if (!/-->/.test(raw)) {
     const ls = raw.split('\n').map(s => s.trim()).filter(Boolean);
-    const n = ls.filter(l => TS_ONLY.test(l) || TS_PRE.test(l)).length;
+    const n = ls.filter(l => TS_ONLY.test(l) || TS_PRE.test(l) || TS_GLUE.test(l)).length;
     if (n >= 2 && n >= ls.length * .25) return parseYT(raw);
     return ls.map(cleanTxt).filter(Boolean).map(t => ({ s: null, e: null, t }));
   }
