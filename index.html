@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mot à mot</title>
+<meta name="theme-color" content="#1f4fd1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="#/">Mot <b>à</b> mot</a>
+  <nav>
+    <a href="#/" data-nav="lib">Vidéos</a>
+    <a href="#/mots" data-nav="mots">Mots <span class="badge" id="nCount" hidden></span></a>
+    <a href="#/reviser" data-nav="rev">Réviser <span class="badge red" id="nDue" hidden></span></a>
+  </nav>
+</div></header>
+<div id="toast" role="status" hidden></div>
+
+<!-- LIBRARY -->
+<main id="vLib" class="wrap" hidden>
+  <section class="hero">
+    <h1>Regarde. Lis. Touche un mot.</h1>
+    <p>French videos with their French transcript underneath, synced to the video. Highlighted words and expressions come with ready-made explanations. Tap them, or hover on a computer. Tap any other word for a dictionary definition, and save what you want to learn.</p>
+  </section>
+  <div class="sec"><h2>Leçons</h2></div>
+  <div class="grid" id="libGrid"></div>
+  <div class="sec"><h2>Mes ajouts rapides</h2><button class="btn" id="qaBtn">+ Ajouter une vidéo</button></div>
+  <form id="qa" class="panel" hidden novalidate>
+    <p class="note">Quick add without ready-made explanations: words get dictionary definitions only. For full explanations, send the link and transcript to Claude, who adds the video as a lesson.</p>
+    <label>Lien YouTube<input id="qaLink" type="url" placeholder="https://www.youtube.com/watch?v=…" required></label>
+    <label>Titre (optionnel)<input id="qaTitle" type="text"></label>
+    <label>Transcription (avec ou sans horodatage) ou fichier .srt/.vtt collé<textarea id="qaText" rows="7" placeholder="0:00&#10;Bonjour à tous&#10;0:03&#10;aujourd'hui on va parler…"></textarea></label>
+    <label>… ou fichier de sous-titres<input id="qaFile" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt"></label>
+    <div class="err" id="qaErr" role="alert"></div>
+    <div class="row"><button class="btn" type="submit">Ajouter</button><button class="ghost" type="button" id="qaCancel">Annuler</button></div>
+  </form>
+  <div class="grid" id="localGrid"></div>
+</main>
+
+<!-- LESSON -->
+<main id="vLesson" hidden>
+  <div class="stage wrap">
+    <div class="left">
+      <div class="playerBox"><div class="ratio"><div id="yt"></div></div></div>
+      <div class="nowBox">
+        <div class="lessonTop"><a href="#/" class="ghost sm">←</a><h2 id="lTitle"></h2></div>
+        <div class="now" id="now" lang="fr"></div>
+        <div class="ctrls">
+          <button class="play" id="cPlay">▶</button>
+          <button id="cPrev" aria-label="Ligne précédente">⏮</button>
+          <button id="cRep" aria-label="Répéter la ligne">↺</button>
+          <button id="cNext" aria-label="Ligne suivante">⏭</button>
+          <button id="cAuto" aria-pressed="false">Pause/ligne</button>
+          <button id="cRate">1×</button>
+          <button id="cFollow" aria-pressed="true" class="on">Suivre</button>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="trHead"><h3><a href="#/" class="mobOnly" aria-label="Retour">←</a> <span class="mobOnly" id="lTitleM"></span><span class="deskOnly">Transcription</span></h3><span class="note" id="lMeta"></span></div>
+      <div class="tr" id="tr" lang="fr"></div>
+    </div>
+  </div>
+</main>
+
+<!-- WORDS -->
+<main id="vMots" class="wrap" hidden>
+  <section class="hero sm"><h1>Mes mots</h1></section>
+  <div class="stats"><div><b id="sTotal">0</b><span>mots</span></div><div><b id="sDue">0</b><span>à réviser</span></div><div><b id="sKnown">0</b><span>acquis (3+ sem.)</span></div></div>
+  <div class="row wrapRow">
+    <button class="ghost" id="exPoche">Exporter pour Français de poche</button>
+    <button class="ghost" id="exCsv">Exporter CSV</button>
+    <button class="ghost" id="exBackup">Sauvegarde</button>
+    <label class="ghost fileBtn">Importer<input type="file" id="imFile" accept=".json,application/json" hidden></label>
+  </div>
+  <input type="search" id="mSearch" placeholder="Chercher un mot…">
+  <div class="vl" id="mList"></div>
+</main>
+
+<!-- REVIEW -->
+<main id="vRev" class="wrap" hidden><div class="rv" id="rv"></div></main>
+
+<!-- EXPLAIN SHEET -->
+<aside id="sheet" hidden>
+  <div class="sIn">
+    <div class="row between"><div class="sTerm" id="sTerm" lang="fr"></div><button class="ghost sm" id="sClose" aria-label="Fermer">✕</button></div>
+    <div class="sLine" id="sLine" lang="fr"></div>
+    <div id="sBody"></div>
+    <div class="row"><button class="btn" id="sSave">+ Ajouter à mes mots</button><button class="ghost" id="sSay">🔊</button><button class="ghost" id="sSeek" hidden>▶ Revoir la ligne</button></div>
+    <p class="note" id="sHint">Tap another word in the sentence above to select a longer expression.</p>
+  </div>
+</aside>
+<div id="tip" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
